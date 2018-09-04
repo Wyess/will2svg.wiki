@@ -1,18 +1,18 @@
 # Wacom Bamboo Slateの記録データからペン先の軌跡を抽出するPythonスクリプトの作成
 
 ## はじめに
-WacomのBamboo Slateは「紙に書いたメモやアイデアを、ボタンを押すだけでスマートフォンやタブレットに保存できるスマートパッド」[^1]である。保存したデータはInkscapeというアプリケーションを使用することでPNGやJPEG, PDF, SVG形式でエクスポートすることができる。しかしながら、エクスポートした SVGファイルには太さのある線の輪郭のみが記録されており、中央線（ペン先の軌跡）そのものは記録されていない。この仕様は、エクスポートしたデータをドローソフトで加工する場合に都合が悪い。なぜならば、線の太さや終端形状を容易に変更できないからである。エクスポートできる形式には、ほかにWILL (Wacom Ink Layer Language)と呼ばれるものがある。公開されているWILLの仕様によれば[^2]、筆記データはPath + Stroke Widthsの形式で保存されている。つまり線の輪郭ではなく中央線を抽出することができると考えられ、それを元にペン先の軌跡そのものをpathで表現したSVGファイルも作成できると期待できる。今回はPython 3を用いて検討および実装を行い、それが可能であることを確認した。
+WacomのBamboo Slateは「紙に書いたメモやアイデアを、ボタンを押すだけでスマートフォンやタブレットに保存できるスマートパッド」<sup id="a1">[1](#f1)</sup>ある。保存したデータはInkscapeというアプリケーションを使用することでPNGやJPEG, PDF, SVG形式でエクスポートすることができる。しかしながら、エクスポートした SVGファイルには太さのある線の輪郭のみが記録されており、中央線（ペン先の軌跡）そのものは記録されていない。この仕様は、エクスポートしたデータをドローソフトで加工する場合に都合が悪い。なぜならば、線の太さや終端形状を容易に変更できないからである。エクスポートできる形式には、ほかにWILL (Wacom Ink Layer Language)と呼ばれるものがある。公開されているWILLの仕様によれば<sup id="a2">[2](#f2)</sup>筆記データはPath + Stroke Widthsの形式で保存されている。つまり線の輪郭ではなく中央線を抽出することができると考えられ、それを元にペン先の軌跡そのものをpathで表現したSVGファイルも作成できると期待できる。今回はPython 3を用いて検討および実装を行い、それが可能であることを確認した。
 
 ## 本文
 
 ### WILLファイルの実体はZIPファイル
-WILLファイルはZIPファイルであり[^3]、拡張子を.zipに変更すれば中身を見ることができる。パスのデータは/sections/media/paths.protobufに格納されているので、データを抜き出すにはこのファイル形式について知る必要がある。
+WILLファイルはZIPファイルであり<sup id="a3">[3](#f3)</sup>拡張子を.zipに変更すれば中身を見ることができる。パスのデータは/sections/media/paths.protobufに格納されているので、データを抜き出すにはこのファイル形式について知る必要がある。
 
 ### Protocol buffer
-拡張子が.protobufのファイルはGoogleのProtocol Buffersと呼ばれる形式のファイルで、構造化データをシリアライズするのに用いられる。特定の言語やプラットフォームに依存せず、拡張性が高いとされている[^4] 。データ構造はスキーマを見れば定義が分かるので、WILLのパスのデータ構造を解釈しようと思えば、それに対応するスキーマの情報が必要となる。
+拡張子が.protobufのファイルはGoogleのProtocol Buffersと呼ばれる形式のファイルで、構造化データをシリアライズするのに用いられる。特定の言語やプラットフォームに依存せず、拡張性が高いとされている<sup id="a4">[4](#f4)</sup>。データ構造はスキーマを見れば定義が分かるので、WILLのパスのデータ構造を解釈しようと思えば、それに対応するスキーマの情報が必要となる。
 
 ### paths.protobufのスキーマ
-WILL Data Format Specification[^5]にはパスデータのスキーマが掲載されているが、これを元にデータをパースすると、解釈のできないデータが含まれていることに気づく。完全なスキーマはink SDKのサイト[^6]に掲載されており、これを参照すればpaths.protobufを解釈するのに十分な情報が手に入る。
+WILL Data Format Specification<sup id="a5">[5](#f5)</sup>はパスデータのスキーマが掲載されているが、これを元にデータをパースすると、解釈のできないデータが含まれていることに気づく。完全なスキーマはink SDKのサイト<sup id="a6">[6](#f6)</sup>掲載されており、これを参照すればpaths.protobufを解釈するのに十分な情報が手に入る。
 
 ### 中間形式としてYAMLを使用
 *.protobufをデコードするためのコードはスキーマがあれば生成することができるが、Protocol Bufferの仕様を理解するために最小限のコードを自分で書くこととした。デバッグの過程でコンソールに文字列をあれこれ出力していたので、少々の変更を加えてYAML形式で中間ファイルを生成し、それ以降はYAMLをパースする仕様とした。例として以下に中間ファイルの一部を示す。中間ファイルには線の太さや色等の情報も含まれるが、パス抽出後にドローソフトで加工することを前提としているので今回は処理に使用していない。
@@ -367,7 +367,7 @@ compositeOperation: SOURCE_OVER
 ```
 
 ### Catmull-Rom splineからBezier曲線への変換
-path.protobufではpathがCatmull-Rom曲線で記録されている。[^7] Catmull-Rom曲線は3次Bézier曲線で表すことができるため[^8]変換処理を施すことでWILLに記録されているパスの形状を損なうことなくSVGで扱うことができるようになる。
+path.protobufではpathがCatmull-Rom曲線で記録されている。<sup id="a7">[7](#f7)</sup>Catmull-Rom曲線は3次Bézier曲線で表すことができるため<sup id="a8">[8](#f8)</sup>換処理を施すことでWILLに記録されているパスの形状を損なうことなくSVGで扱うことができるようになる。
 
 ### SVGファイルへの出力
 パスデータが用意できれば以下のようなテンプレートと合わせることでSVGファイルとして出力することができる。
@@ -380,7 +380,7 @@ path.protobufではpathがCatmull-Rom曲線で記録されている。[^7] Catmu
 ```
 
 ### 紙面の大きさの取得
-WILLファイルの中の/sections/section.svgにはマルチメディアコンテンツをエンコードしたものが記録されている[^9]。この情報を抜き出すことで、SVGを出力する際に適切なサイズを自動的に決定することができる。以下にsection.svgの例を示す。この例ではheight=1188, width=864ということがわかる。
+WILLファイルの中の/sections/section.svgにはマルチメディアコンテンツをエンコードしたものが記録されている<sup id="a9">[9](#f9)</sup>この情報を抜き出すことで、SVGを出力する際に適切なサイズを自動的に決定することができる。以下にsection.svgの例を示す。この例ではheight=1188, width=864ということがわかる。
 
 ```html
 <svg height="1188" width="864" xmlns="http://www.w3.org/2000/svg" xmlns:r="http://schemas.willfileformat.org/2015/relationships">
@@ -737,13 +737,23 @@ WacomのBamboo SlateからエクスポートしたWILLファイルから中央�
 [Wacom Bamboo Slate to Affinity Designer: SVG export issue](https://forum.affinity.serif.com/index.php?/topic/50924-wacom-bamboo-slate-to-affinity-designer-svg-export-issue/)
 
 # 注釈
-[^1]: [Wacom Bamboo Slate small](https://store.wacom.jp/products/detail.php?product_id=3212)
-[^2]: [WILL Data Format](https://developer-docs.wacom.com/display/DevDocs/WILL+Data+Format)
-[^3]: [WILL Data Format Appendix B: Store in File Format](https://developer-docs.wacom.com/display/DevDocs/WILL+Data+Format)
-[^4]: [Protocol Buffers](https://developers.google.com/protocol-buffers/)
-[^5]: [WILL Data Format Specification](https://developer-docs.wacom.com/display/DevDocs/Format+Specification)
-[^6]: [ink SDK - Encoding and decoding ink content](https://developer-docs.wacom.com/display/DevDocs/ink+SDK+-+Encoding+and+decoding+ink+content)
-[^7]: [WILL Data Format Path](https://developer-docs.wacom.com/display/DevDocs/WILL+Data+Format)
-[^8]: [点列をCatmull Rom曲線を通してBezier曲線列に変換する](http://soma.hatenablog.jp/entry/2016/06/04/210936)
-[^9]: [WILL Data Format Appendix B: Store in File Format /sections/section.svg](https://developer-docs.wacom.com/display/DevDocs/WILL+Data+Format)
-[^10]: [GitHub will2svg](https://github.com/Wyess/will2svg)
+
+<b id="f1">1: </b>[Wacom Bamboo Slate small](https://store.wacom.jp/products/detail.php?product_id=3212) [↩](#a1)
+
+<b id="f2">2: </b>[WILL Data Format](https://developer-docs.wacom.com/display/DevDocs/WILL+Data+Format) [↩](#a2)
+
+<b id="f3">3: </b>[WILL Data Format Appendix B: Store in File Format](https://developer-docs.wacom.com/display/DevDocs/WILL+Data+Format) [↩](#a3)
+
+<b id="f4">4: </b>[Protocol Buffers](https://developers.google.com/protocol-buffers/) [↩](#a4)
+
+<b id="f5">5: </b>[WILL Data Format Specification](https://developer-docs.wacom.com/display/DevDocs/Format+Specification) [↩](#a5)
+
+<b id="f6">6: </b>[ink SDK - Encoding and decoding ink content](https://developer-docs.wacom.com/display/DevDocs/ink+SDK+-+Encoding+and+decoding+ink+content) [↩](#a6)
+
+<b id="f7">7: </b>[WILL Data Format Path](https://developer-docs.wacom.com/display/DevDocs/WILL+Data+Format) [↩](#a7)
+
+<b id="f8">8: </b>[点列をCatmull Rom曲線を通してBezier曲線列に変換する](http://soma.hatenablog.jp/entry/2016/06/04/210936) [↩](#a8)
+
+<b id="f9">9: </b>[WILL Data Format Appendix B: Store in File Format /sections/section.svg](https://developer-docs.wacom.com/display/DevDocs/WILL+Data+Format) [↩](#a9)
+
+<b id="f10">10: </b>[GitHub will2svg](https://github.com/Wyess/will2svg) [↩](#a10)
